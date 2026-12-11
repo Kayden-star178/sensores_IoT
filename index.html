@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- GitHub Pages no permite encabezados propios: la política va en esta meta. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://carro-iot-ketzenia.duckdns.org wss://carro-iot-ketzenia.duckdns.org http://localhost:8000 ws://localhost:8000; base-uri 'self'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Control sensorial del vehículo IoT con la orientación y aceleración del teléfono.">
+  <title>Control sensorial · Vehículo IoT</title>
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="barra">
+    <div class="container-xl d-flex flex-wrap align-items-center gap-2 py-2">
+      <a class="marca me-auto" href="./"><img src="assets/img/favicon.svg" alt="" width="28" height="28"> Control sensorial <span class="text-secondary fw-normal">· Vehículo IoT</span></a>
+      <ul class="indicadores" aria-label="Estado de los servicios">
+        <li id="ind-api" class="ind ind-neutro"><span class="ind-nombre">API</span> <span class="ind-valor">…</span></li>
+        <li id="ind-rds" class="ind ind-neutro"><span class="ind-nombre">RDS</span> <span class="ind-valor">Sin verificar</span></li>
+        <li id="ind-wss" class="ind ind-neutro"><span class="ind-nombre">WSS</span> <span class="ind-valor">Desconectado</span></li>
+        <li id="ind-sesion" class="ind ind-neutro"><span class="ind-nombre">Sesión</span> <span class="ind-valor">Sin sesión</span></li>
+        <li id="ind-modo" class="ind ind-info"><span class="ind-nombre">Modo</span> <span class="ind-valor">Local</span></li>
+        <li id="ind-armado" class="ind ind-neutro"><span class="ind-nombre">Control</span> <span class="ind-valor">Desarmado</span></li>
+      </ul>
+    </div>
+  </header>
+
+  <main class="container-xl py-3">
+    <div id="aviso-simulador" class="alert alert-warning py-2" hidden>
+      <i class="bi bi-pc-display"></i> <strong>Simulador de escritorio (solo local):</strong> las lecturas son sintéticas.
+      No existe en la versión publicada.
+    </div>
+
+    <div class="row g-3">
+      <!-- ================= Sensores ================= -->
+      <section class="col-lg-6" aria-labelledby="t-sensores">
+        <div class="tarjeta">
+          <h2 id="t-sensores" class="h6 mb-2"><i class="bi bi-phone"></i> Sensores del teléfono</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <button id="btn-sensores" class="btn btn-primary btn-sm" type="button"><i class="bi bi-power"></i> Activar sensores</button>
+            <button id="btn-apagar" class="btn btn-outline-secondary btn-sm" type="button" disabled><i class="bi bi-x-circle"></i> Desactivar</button>
+            <button id="btn-calibrar" class="btn btn-outline-primary btn-sm" type="button" disabled><i class="bi bi-bullseye"></i> Capturar neutral</button>
+          </div>
+          <p id="estado-sensores" class="small text-secondary mt-2 mb-0" aria-live="polite">Sensores apagados. Se piden con tu permiso al pulsar «Activar sensores».</p>
+
+          <div class="escena mt-2" aria-hidden="true">
+            <div id="telefono" class="telefono">
+              <div class="pantalla-tel"><span>FRENTE</span></div>
+              <span class="eje eje-x">X</span><span class="eje eje-y">Y</span><span class="eje eje-z">Z</span>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-sm lecturas mb-1" aria-label="Lecturas de orientación">
+              <thead><tr><th></th><th>α (cabina)</th><th>β (avance)</th><th>γ (orugas)</th></tr></thead>
+              <tbody>
+                <tr><th>Leído</th><td id="v-alpha">—</td><td id="v-beta">—</td><td id="v-gamma">—</td></tr>
+                <tr><th>Relativo al neutral</th><td id="r-alpha">—</td><td id="r-beta">—</td><td id="r-gamma">—</td></tr>
+              </tbody>
+            </table>
+            <table class="table table-sm lecturas mb-1" aria-label="Aceleración lineal">
+              <thead><tr><th></th><th>X</th><th>Y</th><th>Z</th><th>Vertical</th></tr></thead>
+              <tbody><tr><th>m/s²</th><td id="v-ax">—</td><td id="v-ay">—</td><td id="v-az">—</td><td id="v-vertical">—</td></tr></tbody>
+            </table>
+          </div>
+          <div class="barra-v" aria-hidden="true"><div id="barra-vertical" data-signo="pos"></div></div>
+          <p class="small text-secondary mb-0 mt-1">Método: <span id="metodo">—</span> · <span id="frecuencia">0 Hz</span> · pantalla <span id="pantalla">0°</span></p>
+
+          <div id="panel-simulador" class="simulador mt-2" hidden>
+            <div class="row g-2 small">
+              <div class="col-4"><label class="form-label mb-0" for="sim-alpha">α <output id="sim-alpha-v">0</output>°</label><input id="sim-alpha" type="range" class="form-range" min="-60" max="60" value="0"></div>
+              <div class="col-4"><label class="form-label mb-0" for="sim-beta">β <output id="sim-beta-v">30</output>°</label><input id="sim-beta" type="range" class="form-range" min="-30" max="90" value="30"></div>
+              <div class="col-4"><label class="form-label mb-0" for="sim-gamma">γ <output id="sim-gamma-v">0</output>°</label><input id="sim-gamma" type="range" class="form-range" min="-60" max="60" value="0"></div>
+              <div class="col-12 d-flex flex-wrap gap-2">
+                <button id="sim-arriba" class="btn btn-outline-dark btn-sm" type="button">Sacudida ↑</button>
+                <button id="sim-abajo" class="btn btn-outline-dark btn-sm" type="button">Sacudida ↓</button>
+                <div class="form-check form-switch mb-0 align-self-center"><input id="sim-cortar" class="form-check-input" type="checkbox"><label class="form-check-label" for="sim-cortar">Cortar datos</label></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tarjeta mt-3">
+          <h2 class="h6 mb-2"><i class="bi bi-activity"></i> Interpretación</h2>
+          <dl class="lectura">
+            <dt>Orientación</dt><dd id="g-orientacion">—</dd>
+            <dt>Sacudida</dt><dd id="g-sacudida">—</dd>
+            <dt>Propuesta</dt><dd id="g-propuesta" data-tipo="SIN_DATOS">—</dd>
+            <dt>Estado del control</dt><dd id="g-control">DESARMADO</dd>
+          </dl>
+          <div class="d-flex align-items-center gap-2 small">
+            <span>Estabilidad</span>
+            <div class="progress flex-grow-1" role="progressbar" aria-label="Estabilidad del gesto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="barra-estable" class="progress-bar"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Control ================= -->
+      <section class="col-lg-6" aria-labelledby="t-control">
+        <div class="tarjeta">
+          <h2 id="t-control" class="h6 mb-2"><i class="bi bi-shield-check"></i> Control seguro · unidad <span id="unidad">—</span></h2>
+          <div class="mando">
+            <button id="btn-detener" class="btn btn-danger w-100 btn-detener" type="button">
+              <i class="bi bi-stop-circle-fill"></i> DETENER <small>(Esc)</small>
+            </button>
+            <button id="btn-habilitar" class="btn btn-outline-success w-100 btn-habilitar" type="button" disabled
+                    aria-describedby="ayuda-habilitar">
+              <i class="bi bi-hand-index-thumb"></i> <span id="txt-habilitar">Mantén presionado para habilitar</span>
+            </button>
+          </div>
+          <p id="ayuda-habilitar" class="small text-secondary mt-1 mb-2">Mantén el dedo aquí mientras controlas. Arma solo con el teléfono en neutral; al soltar se desarma y se pide DETENER.</p>
+          <div class="form-check form-switch mb-1">
+            <input class="form-check-input" type="checkbox" role="switch" id="sw-real" disabled>
+            <label class="form-check-label small" for="sw-real">Envío real a la API (si no, modo local)</label>
+          </div>
+          <ul id="requisitos" class="requisitos small mt-1" aria-label="Requisitos para el envío real">
+            <li data-req="sesion">Sesión iniciada</li>
+            <li data-req="api">API en línea</li>
+            <li data-req="wss">WSS en línea</li>
+            <li data-req="catalogo">Catálogo validado</li>
+            <li data-req="sensores">Sensores con datos</li>
+            <li data-req="calibrado">Neutral capturado</li>
+          </ul>
+          <p class="small text-secondary mb-0">Este control <strong>no garantiza la detención física</strong>: el watchdog y la temporización de motores deben ejecutarse en el hardware.</p>
+        </div>
+
+        <div class="tarjeta mt-3">
+          <h2 class="h6 mb-2"><i class="bi bi-gear-wide-connected"></i> Mecanismos restantes</h2>
+          <div class="mecanismos">
+            <button class="btn btn-outline-primary btn-sm" type="button" data-comando="LUZ"><i class="bi bi-lightbulb"></i> Luz</button>
+            <button class="btn btn-outline-primary btn-sm" type="button" data-comando="ACTIVAR_SONIDO"><i class="bi bi-volume-up"></i> Sonido</button>
+            <button class="btn btn-outline-primary btn-sm" type="button" data-comando="DESACTIVAR_SONIDO"><i class="bi bi-volume-mute"></i> Silencio</button>
+            <button class="btn btn-outline-primary btn-sm" type="button" data-comando="VELOCIDAD"><i class="bi bi-speedometer2"></i> Velocidad</button>
+          </div>
+        </div>
+
+        <div class="tarjeta mt-3">
+          <h2 class="h6 mb-2"><i class="bi bi-diagram-3"></i> Último comando</h2>
+          <ol class="etapas">
+            <li data-etapa="gesto" data-estado="pendiente"><span class="etapa-nombre">1 · Gesto</span><span class="etapa-detalle">—</span></li>
+            <li data-etapa="solicitud" data-estado="pendiente"><span class="etapa-nombre">2 · Solicitud</span><span class="etapa-detalle">—</span></li>
+            <li data-etapa="http" data-estado="pendiente"><span class="etapa-nombre">3 · HTTP aceptado</span><span class="etapa-detalle">—</span></li>
+            <li data-etapa="evento" data-estado="pendiente"><span class="etapa-nombre">4 · Evento WSS</span><span class="etapa-detalle">—</span></li>
+          </ol>
+          <p class="small text-secondary mb-0">El evento confirma que el servidor registró y difundió el comando. <strong>No</strong> es la ejecución física.</p>
+        </div>
+
+        <div class="tarjeta mt-3">
+          <h2 class="h6 mb-2"><i class="bi bi-person-lock"></i> Sesión</h2>
+          <form id="form-login" class="row g-2" autocomplete="on" novalidate>
+            <div class="col-12"><label class="form-label small mb-0" for="email">Correo</label>
+              <input id="email" class="form-control form-control-sm" type="email" autocomplete="username" required maxlength="120"></div>
+            <div class="col-12"><label class="form-label small mb-0" for="password">Contraseña</label>
+              <input id="password" class="form-control form-control-sm" type="password" autocomplete="current-password" required maxlength="128"></div>
+            <div class="col-12"><button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-box-arrow-in-right"></i> Iniciar sesión</button></div>
+          </form>
+          <div id="sesion-activa" hidden>
+            <p class="small mb-2">Sesión de <strong id="sesion-nombre">—</strong> (<span id="sesion-rol">—</span>).</p>
+            <div class="d-flex flex-wrap gap-2">
+              <button id="btn-wss" class="btn btn-outline-primary btn-sm" type="button"><i class="bi bi-broadcast"></i> Reconectar WSS</button>
+              <button id="btn-salir" class="btn btn-outline-secondary btn-sm" type="button"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
+            </div>
+          </div>
+        </div>
+
+        <details class="tarjeta mt-3">
+          <summary class="h6 mb-0">Ajustes y signos</summary>
+          <div class="row g-2 small mt-1">
+            <div class="col-6"><label class="form-label mb-0" for="aj-orugas">Zona muerta orugas (°)</label><input id="aj-orugas" class="form-control form-control-sm" type="number" min="3" max="45" value="10"></div>
+            <div class="col-6"><label class="form-label mb-0" for="aj-cabina">Zona muerta cabina (°)</label><input id="aj-cabina" class="form-control form-control-sm" type="number" min="5" max="90" value="15"></div>
+            <div class="col-6"><label class="form-label mb-0" for="aj-estable">Estabilidad (ms)</label><input id="aj-estable" class="form-control form-control-sm" type="number" min="100" max="2000" step="50" value="250"></div>
+            <div class="col-6"><label class="form-label mb-0" for="aj-umbral">Umbral sacudida (m/s²)</label><input id="aj-umbral" class="form-control form-control-sm" type="number" min="2" max="30" step="0.5" value="5"></div>
+            <div class="col-6"><label class="form-label mb-0" for="aj-vmin">Ventana mín. (ms)</label><input id="aj-vmin" class="form-control form-control-sm" type="number" min="20" max="500" step="10" value="100"></div>
+            <div class="col-6"><label class="form-label mb-0" for="aj-vmax">Ventana máx. (ms)</label><input id="aj-vmax" class="form-control form-control-sm" type="number" min="100" max="1000" step="10" value="300"></div>
+            <div class="col-6"><label class="form-label mb-0" for="aj-bloqueo">Bloqueo (ms)</label><input id="aj-bloqueo" class="form-control form-control-sm" type="number" min="200" max="3000" step="50" value="800"></div>
+            <div class="col-6"><label class="form-label mb-0" for="aj-pulso">Pulso de pala (ms)</label><input id="aj-pulso" class="form-control form-control-sm" type="number" min="100" max="3000" step="50" value="500"></div>
+            <div class="col-12">
+              <span class="form-label d-block mb-0">Invertir signo (verifícalo en tu teléfono)</span>
+              <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="inv-beta"><label class="form-check-label" for="inv-beta">β</label></div>
+              <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="inv-gamma"><label class="form-check-label" for="inv-gamma">γ</label></div>
+              <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="inv-alpha"><label class="form-check-label" for="inv-alpha">α</label></div>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <section class="tarjeta mt-3" aria-labelledby="t-consola">
+      <h2 id="t-consola" class="h6 mb-2"><i class="bi bi-terminal"></i> Consola</h2>
+      <ul id="consola" class="consola" aria-live="polite"></ul>
+    </section>
+
+    <section class="tarjeta mt-3" aria-labelledby="t-gestos">
+      <h2 id="t-gestos" class="h6 mb-2"><i class="bi bi-table"></i> Gestos, códigos y umbrales</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Gesto (relativo al neutral)</th><th>Comando</th><th>Código</th><th>Umbral</th></tr></thead>
+          <tbody>
+            <tr><td>Inclinar el borde superior hacia adelante (β −)</td><td>ADELANTE</td><td>1</td><td>10°</td></tr>
+            <tr><td>Inclinar el borde superior hacia ti (β +)</td><td>ATRAS</td><td>2</td><td>10°</td></tr>
+            <tr><td>Inclinar a la izquierda (γ −)</td><td>GIRAR_IZQUIERDA</td><td>3</td><td>10°</td></tr>
+            <tr><td>Inclinar a la derecha (γ +)</td><td>GIRAR_DERECHA</td><td>4</td><td>10°</td></tr>
+            <tr><td>Girar sobre la mesa a la izquierda (α +)</td><td>GIRAR_CABINA_IZQUIERDA</td><td>13</td><td>15°</td></tr>
+            <tr><td>Girar sobre la mesa a la derecha (α −)</td><td>GIRAR_CABINA_DERECHA</td><td>14</td><td>15°</td></tr>
+            <tr><td>Sacudida hacia arriba (subida y frenado)</td><td>SUBIR_BRAZO + DETENER a 500 ms</td><td>7 → 0</td><td>5 m/s², 100–300 ms</td></tr>
+            <tr><td>Sacudida hacia abajo (bajada y frenado)</td><td>BAJAR_BRAZO + DETENER a 500 ms</td><td>8 → 0</td><td>5 m/s², 100–300 ms</td></tr>
+            <tr><td>Botones</td><td>LUZ / ACTIVAR_SONIDO / DESACTIVAR_SONIDO / VELOCIDAD</td><td>9 / 10 / 11 / 15</td><td>—</td></tr>
+            <tr class="table-danger"><td>Neutral, conflicto de ejes, soltar, datos perdidos, DETENER/Esc</td><td>DETENER</td><td>0</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small text-secondary mb-0 mt-1">Los códigos se validan contra el catálogo real de la unidad. Los ángulos son lecturas del sensor del teléfono, no ángulos físicos exactos del vehículo.</p>
+    </section>
+  </main>
+
+  <footer class="container-xl py-3 small text-secondary">
+    Electrónica sensorial para IoT · Implementación de soluciones IoT · TecNM Pachuca ·
+    Desarrollado por <strong>Ketzenia Irene Godinez Olivo</strong>.
+  </footer>
+</body>
+</html>
